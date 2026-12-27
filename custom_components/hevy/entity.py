@@ -2,12 +2,28 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import HevyCoordinator, exercise_device_id, routine_device_id
 from .stats import ExerciseStats, RoutineStats
+
+
+def account_device_fields(coordinator: HevyCoordinator) -> dict[str, Any]:
+    """Device registry fields of the Hevy account device."""
+    entry = coordinator.config_entry
+    user = coordinator.data.user if coordinator.data else {}
+    return {
+        "identifiers": {(DOMAIN, str(entry.unique_id))},
+        "name": f"Hevy {user.get('name') or entry.title}",
+        "manufacturer": "Hevy",
+        "model": "Hevy account",
+        "entry_type": DeviceEntryType.SERVICE,
+        "configuration_url": user.get("url") or "https://hevy.com",
+    }
 
 
 class HevyEntity(CoordinatorEntity[HevyCoordinator]):
@@ -18,17 +34,8 @@ class HevyEntity(CoordinatorEntity[HevyCoordinator]):
     def __init__(self, coordinator: HevyCoordinator, key: str) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        entry = coordinator.config_entry
-        self._attr_unique_id = f"{entry.unique_id}_{key}"
-        user = coordinator.data.user if coordinator.data else {}
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, str(entry.unique_id))},
-            name=f"Hevy {user.get('name') or entry.title}",
-            manufacturer="Hevy",
-            model="Hevy account",
-            entry_type=DeviceEntryType.SERVICE,
-            configuration_url=user.get("url") or "https://hevy.com",
-        )
+        self._attr_unique_id = f"{coordinator.config_entry.unique_id}_{key}"
+        self._attr_device_info = DeviceInfo(**account_device_fields(coordinator))
 
 
 class HevyExerciseEntity(CoordinatorEntity[HevyCoordinator]):
@@ -53,7 +60,7 @@ class HevyExerciseEntity(CoordinatorEntity[HevyCoordinator]):
             model=muscle.replace("_", " ").capitalize() if muscle else "Exercise",
             model_id=template_id,
             entry_type=DeviceEntryType.SERVICE,
-            via_device=(DOMAIN, str(unique_id)),
+            via_device_id=coordinator.account_device_id,
         )
 
     @property
@@ -85,7 +92,7 @@ class HevyRoutineEntity(CoordinatorEntity[HevyCoordinator]):
             manufacturer="Hevy",
             model=f"Routine – {stats.folder_name}" if stats.folder_name else "Routine",
             entry_type=DeviceEntryType.SERVICE,
-            via_device=(DOMAIN, str(unique_id)),
+            via_device_id=coordinator.account_device_id,
         )
 
     @property

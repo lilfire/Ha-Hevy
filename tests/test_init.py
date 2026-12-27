@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_capture_events,
@@ -30,6 +31,15 @@ def entity_id(hass: HomeAssistant, entry: MockConfigEntry, key: str) -> str:
     eid = registry.async_get_entity_id("sensor", "hevy", f"{entry.unique_id}_{key}")
     assert eid is not None, key
     return eid
+
+
+def get_device(
+    hass: HomeAssistant, entry: MockConfigEntry, identifier: str
+) -> dr.DeviceEntry | None:
+    """Look up a device of the config entry by identifier."""
+    return dr.async_get(hass).async_get_device_by_identifier(
+        ("hevy", identifier), entry.entry_id
+    )
 
 
 async def test_setup_and_sensors(
@@ -179,25 +189,55 @@ async def test_body_measurement_checks_last_page(
     assert config_entry.runtime_data.data.body_measurement["weight_kg"] == 77
 
 
-async def test_exercise_and_routine_devices(
+async def test_existing_devices_keep_their_ids(
     hass: HomeAssistant, mock_api: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Devices registered by an earlier version are reused and linked."""
+    config_entry.add_to_hass(hass)
+    uid = config_entry.unique_id
+    identifiers = (uid, f"{uid}_exercise_D04AC939", f"{uid}_routine_r1")
+    dev_reg = dr.async_get(hass)
+    before = {
+        identifier: dev_reg.async_get_or_create(
+            config_entry_id=config_entry.entry_id, identifiers={("hevy", identifier)}
+        ).id
+        for identifier in identifiers
+    }
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    devices = {i: get_device(hass, config_entry, i) for i in identifiers}
+    assert {i: device.id for i, device in devices.items()} == before
+    assert [devices[i].via_device_id for i in identifiers] == [
+        None,
+        before[uid],
+        before[uid],
+    ]
+
+
+async def test_exercise_and_routine_devices(
+    hass: HomeAssistant,
+    mock_api: AiohttpClientMocker,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Each exercise and routine gets its own device under the account."""
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
     uid = config_entry.unique_id
-    account = dev_reg.async_get_device({("hevy", uid)})
-    bench = dev_reg.async_get_device({("hevy", f"{uid}_exercise_D04AC939")})
-    routine = dev_reg.async_get_device({("hevy", f"{uid}_routine_r1")})
+    account = get_device(hass, config_entry, uid)
+    bench = get_device(hass, config_entry, f"{uid}_exercise_D04AC939")
+    routine = get_device(hass, config_entry, f"{uid}_routine_r1")
     assert bench is not None and routine is not None
     assert bench.name == "Bench Press (Barbell)"
     assert bench.model == "Chest"
     assert bench.via_device_id == account.id
     assert routine.via_device_id == account.id
+    assert "deprecated `via_device`" not in caplog.text
     assert routine.model == "Routine – Plan"
 
     def bench_entity(key: str) -> str | None:
@@ -269,9 +309,10 @@ async def test_new_exercise_and_deleted_routine(
     await config_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
-    dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
-    assert dev_reg.async_get_device({("hevy", f"{uid}_exercise_RUN1")}) is not None
+    assert get_device(hass, config_entry, f"{uid}_exercise_RUN1").via_device_id == (
+        get_device(hass, config_entry, uid).id
+    )
     distance = ent_reg.async_get_entity_id(
         "sensor", "hevy", f"{uid}_exercise_RUN1_max_distance"
     )
@@ -281,7 +322,7 @@ async def test_new_exercise_and_deleted_routine(
         is None
     )
     # Routine r1 no longer exists in Hevy -> device removed.
-    assert dev_reg.async_get_device({("hevy", f"{uid}_routine_r1")}) is None
+    assert get_device(hass, config_entry, f"{uid}_routine_r1") is None
 
 
 async def test_history_restored_from_store(

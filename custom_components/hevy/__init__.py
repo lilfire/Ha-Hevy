@@ -17,6 +17,7 @@ from .coordinator import (
     routine_device_id,
     store_for,
 )
+from .entity import account_device_fields
 from .frontend import async_register_card
 from .services import async_setup_services
 from .websocket import async_remove_session, async_setup_websocket
@@ -40,6 +41,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: HevyConfigEntry) -> bool
     coordinator = HevyCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+
+    # Exercise and routine devices link to the account device by its registry id,
+    # so it has to exist before the platforms are set up.
+    coordinator.account_device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(
+            config_entry_id=entry.entry_id, **account_device_fields(coordinator)
+        )
+        .id
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
