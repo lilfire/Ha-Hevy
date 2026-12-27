@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
@@ -60,6 +61,7 @@ async def test_calendar_and_binary_sensors(
     )
 
 
+@pytest.mark.freeze_time("2026-06-17 20:00:00+00:00")
 async def test_account_statistics_sensors(
     hass: HomeAssistant, mock_api: AiohttpClientMocker, config_entry: MockConfigEntry
 ) -> None:

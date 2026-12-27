@@ -1,0 +1,19 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [claude/lucid-darwin-x3ia72]
+
+jobs:
+  validate-hacs:
+    runs-on: "ubuntu-latest"
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+    steps:
+      - name: HACS validation
+        uses: "hacs/action@main"
+        with:
+          category: "integration"
+          # The repository has no topics or license yet.
+          ignore: "topics license"
