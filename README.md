@@ -7,7 +7,7 @@ routines and body measurements, plus a service for every API endpoint
 
 > Requires **Hevy Pro** and an API key from
 > [hevy.com/settings?developer](https://hevy.com/settings?developer).
-> Requires Home Assistant **2025.12.0** or newer.
+> Requires Home Assistant **2026.8.0** or newer.
 
 ## Installation
 

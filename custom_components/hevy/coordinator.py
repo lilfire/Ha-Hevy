@@ -100,6 +100,8 @@ class HevyCoordinator(DataUpdateCoordinator[HevyData]):
     """Poll Hevy and keep a persistent cache of the workout history."""
 
     config_entry: HevyConfigEntry
+    # Registry id of the account device, set before the platforms are set up.
+    account_device_id: str
 
     def __init__(
         self, hass: HomeAssistant, entry: HevyConfigEntry, client: HevyClient
