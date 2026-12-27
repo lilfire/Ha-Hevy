@@ -1,0 +1,27 @@
+name: Release
+
+# Publishes a release when the version in manifest.json is increased.
+on:
+  push:
+    branches: [claude/lucid-darwin-x3ia72]
+    paths:
+      - custom_components/hevy/manifest.json
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: "ubuntu-latest"
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: "actions/checkout@v4"
+      - name: Create release for a new version
+        run: |
+          version="$(jq -er .version custom_components/hevy/manifest.json)"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version already exists"
+            exit 0
+          fi
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes

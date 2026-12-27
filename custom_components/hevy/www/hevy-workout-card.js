@@ -6,7 +6,7 @@
  * No external dependencies.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 const SET_TYPES = ["normal", "warmup", "failure", "dropset"];
 const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 const SAVE_DELAY_MS = 800;
